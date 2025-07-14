@@ -1,4 +1,4 @@
-# Copyright (C) 2023-2025 Heptazhou <zhou@0h7z.com>
+# Copyright (C) 2023-2026 Heptazhou <zhou@0h7z.com>
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU Affero General Public License as
@@ -280,7 +280,10 @@ end
 ```
 """
 function walkdir(path::AbstractString = pwd(); topdown::Bool = true)::Channel
-	_readdir = @static VERSION ≥ v"1.11" ? Base.Filesystem._readdirx : readdir
+	_readdir = @static VERSION ≥ v"1.14-0" ? begin
+		# https://github.com/JuliaLang/julia/pull/55358
+		Fix2(Base.Filesystem.readdir, Base.Filesystem.DirEntry)
+	end : @static VERSION ≥ v"1.11" ? Base.Filesystem._readdirx : readdir
 	function _walk(ch::Channel, pf::String)
 		ds = String[]
 		fs = String[]

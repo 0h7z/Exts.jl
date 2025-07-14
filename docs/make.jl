@@ -1,4 +1,4 @@
-# Copyright (C) 2022-2025 Heptazhou <zhou@0h7z.com>
+# Copyright (C) 2022-2026 Heptazhou <zhou@0h7z.com>
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU Affero General Public License as
@@ -43,7 +43,9 @@ cd(@__DIR__) do
 #! format: noindent
 for (_, v) ∈ Exts.ext(:)
 	push!(extra, v)
-	@eval $(nameof(v)) = $v
+	defined = isdefined(Main, nameof(v))
+	defined || @eval $(nameof(v)) = $v
+	@info v defined
 end
 for (k, v) ∈ [
 	:Base       => [:BaseExt],
@@ -55,7 +57,7 @@ for (k, v) ∈ [
 	:YAML       => [:YAMLExt],
 ]
 	md = readstr("src/api.md")
-	md = replace(md, "[Exts]" => "[$(join(v, ", "))]")
+	md = replace(md, "[Exts]" => "[" * join(v, ", ") * "]")
 	md = replace(md, r"^#+\K\s+"m => " ")
 	entry["$k"] = "$k.md"
 	write("src/" * entry["$k"], md)

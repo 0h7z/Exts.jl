@@ -1,4 +1,4 @@
-# Copyright (C) 2022-2025 Heptazhou <zhou@0h7z.com>
+# Copyright (C) 2022-2026 Heptazhou <zhou@0h7z.com>
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU Affero General Public License as
@@ -27,7 +27,7 @@ const VoidModule() = Module(gensym(), false, false)
 
 @testset "Pkg" begin
 	using Pkg: PlatformEngines, Registry, Types, is_manifest_current
-	@test getfield.(Registry.reachable_registries(), :name) ⊇ ["General", "0hjl"]
+	@test getproperty.(Registry.reachable_registries(), :name) ⊇ ["General", "0hjl"]
 	@test any(startswith("7-Zip "), readlines(PlatformEngines.exe7z()))
 	@test any(startswith("7-Zip "), readlines(PlatformEngines.exe7z().exec[1:1] |> Cmd))
 	# https://github.com/ip7z/7zip/blob/main/CPP/7zip/UI/Console/Main.cpp
@@ -82,7 +82,7 @@ end
 
 	project  = ["Julia", ""] .* "Project"
 	manifest = ["Julia", ""] .* "Manifest"
-	@static if VERSION ≥ v"1.10.8"
+	@static if v"1.10.8" ≤ VERSION
 		manifest = manifest .* ["-v$(VERSION.major).$(VERSION.minor)" ""]
 	end
 	@test Base.project_names ≡ (project .* ".toml"...,)
@@ -242,7 +242,7 @@ end
 	@test ['1' '2'] == ['1', '2']'
 	@test ["x" "y"] == ["x", "y"]'
 	@test [(r"^") (r"$")] == [(r"^"), (r"$")]'
-	@test [a_ua_tuple::UnionAll...] == UnionAll[Vector, Matrix, Array{T, 3} where T]
+	@test [a_ua_tuple::UnionAll...] == UnionAll[Vector, Matrix, Array{T, 3} where T] broken = v"1.14-0" ≤ VERSION < v"1.15-0"
 	@test [a_ua_union::UnionAll...] == UnionAll[Vector, Matrix, Array{T, 3} where T]
 	@test [AbstractMatrix...] == [Vector...] == Any[]
 	@test [AbstractMatrix{UInt8}...] == Any[UInt8, 2]
@@ -250,7 +250,7 @@ end
 	@test [Core.BuiltinInts...] ⊋ DataType[Bool, Int8, Int16, Int32, Int64, Int128]
 	@test [NTuple{3, Int}...] == fill(Int, 3)
 	@test [Tuple...] == [Vararg{Any}]
-	@test [Tuple{}...] == [NTuple...] == []
+	@test [Tuple{}...] == [NTuple...] == [] broken = v"1.15-0" ≤ VERSION
 	@test [Tuple{Float16, Float32, Float64}...] == [Float16, Float32, Float64]
 	@test [Union{}...] == [Union...] == []
 	@test [Vector{Union{Unsigned, Signed}}...] == [Union{Unsigned, Signed}, 1]
@@ -316,7 +316,7 @@ end
 	@test return_type(iterate, (Union, TypeofBottom)) == Nothing
 	@test return_type(iterate, (Union, Union)) == NTuple{2, Type}
 	@test return_type(iterate, (Union, UnionAll)) == Tuple{UnionAll, TypeofBottom}
-	@test return_type(iterate, (UnionAll, Type{Any})) == Nothing
+	@test return_type(iterate, (UnionAll, Type{Any})) == Nothing skip = v"1.14-0" ≤ VERSION
 	@test return_type(iterate, (UnionAll, TypeofBottom)) == Nothing
 	@test return_type(log10, ntuple(2, Any)) == NTuple{2, AbstractFloat}
 	@test stdpath("...") == "..."
@@ -394,7 +394,7 @@ end
 	redirect_stdio(stdin = i, stdout = o) do
 		write(stdin, '\n'), seekstart(stdin)
 		pause(post = 1)
-		@eval @test isnothing(@disp VERSION)
+		@test @eval isnothing(@disp VERSION)
 		let m = Module()
 			@eval m using Exts: @disp
 			@eval m f(__a1__) = @disp __a1__
@@ -462,7 +462,7 @@ end
 @testset "FITSIOExt" begin
 	using FITSIO: FITSIO, ASCIITableHDU, FITS, ImageHDU, TableHDU
 	using FITSIO.CFITSIO: CFITSIO, CFITSIO_jll, CFITSIOError
-	@test @ccall CFITSIO.libcfitsio.fits_is_reentrant()::Bool
+	@test @eval Bool(1) === @ccall CFITSIO.libcfitsio.fits_is_reentrant()::Bool
 	# https://heasarc.gsfc.nasa.gov/fitsio/c/c_user/node15.html
 
 	using HTTP: HTTP

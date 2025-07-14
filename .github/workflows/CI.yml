@@ -1,3 +1,14 @@
+env:
+  BASHOPTS: globstar
+  FORCE_COLOR: true
+  JULIA_NUM_THREADS: auto,auto
+  JULIA_PKG_USE_CLI_GIT: true
+  JULIA_PROJECT: "@."
+defaults:
+  run: { shell: bash }
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
 name: CI
 on:
   workflow_dispatch: ~
@@ -9,11 +20,6 @@ on:
       - "master"
     tags:
       - "*"
-defaults:
-  run:
-    shell: bash
-env:
-  JULIA_NUM_THREADS: auto,auto
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -30,21 +36,32 @@ jobs:
           - "1.9"
           - "1.10"
           - "1.11"
+          - "1.12"
+          - "1.13"
           - "pre"
-          - "1.11-nightly"
-          - "1.12-nightly"
           - "1.13-nightly"
+          - "1.14-nightly"
+          - "1.15-nightly"
+        exclude:
+          - { os: ubuntu-latest, julia-version: "1.9" }
+            # https://github.com/julia-actions/setup-julia/issues/426
+          - { os: macos-latest, julia-version: "1.13-nightly" }
+          - { os: macos-latest, julia-version: "1.14-nightly" }
+          - { os: macos-latest, julia-version: "1.15-nightly" }
         include:
           - { experimental: false }
-          - { experimental: true, julia-version: "1.11-nightly" }
-          - { experimental: true, julia-version: "1.12-nightly" }
           - { experimental: true, julia-version: "1.13-nightly" }
-    needs: data
+          - { experimental: true, julia-version: "1.14-nightly" }
+          - { experimental: true, julia-version: "1.15-nightly" }
+    if: ${{ !fromJSON(needs.skip.outputs.test) }}
+    needs:
+      - data
+      - skip
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           show-versioninfo: true
           version: ${{ matrix.julia-version }}
@@ -53,7 +70,7 @@ jobs:
           precompile: "yes"
           ignore-no-cache: true
           localregistry: https://github.com/0h7z/0hjl.git
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           enableCrossOsArchive: true
           path: spAll-gal-v5_4_45.fits.zst
@@ -67,13 +84,14 @@ jobs:
       - uses: heptazhou/julia-codecov@v1
         with:
           dirs: src:ext
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }} - ${{ matrix.julia-version }}
           path: lcov.info
-      - uses: codecov/codecov-action@v4
+      - uses: codecov/codecov-action@v7
         with:
-          file: lcov.info
+          disable_search: true
+          files: lcov.info
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
   docs:
@@ -83,10 +101,10 @@ jobs:
       contents: write
       statuses: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           show-versioninfo: true
           version: "1"
@@ -101,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           enableCrossOsArchive: true
           lookup-only: true
@@ -112,3 +130,15 @@ jobs:
         env:
           URL: https://github.com/0h7z/Exts.jl/releases
         if: ${{ !steps.cache.outputs.cache-hit }}
+  skip:
+    runs-on: ubuntu-latest
+    outputs:
+      test: ${{ steps.skip.outputs.should_skip }}
+    steps:
+      - uses: fkirc/skip-duplicate-actions@v5
+        with:
+          skip_summary: true
+        id: skip
+      - run: jq --indent 4 <<< $JSON
+        env:
+          JSON: ${{ toJSON(steps.skip.outputs) }}
